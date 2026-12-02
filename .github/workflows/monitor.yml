@@ -1,0 +1,41 @@
+name: Traffic Monitor
+
+on:
+  schedule:
+    # Every 10 min, 11:00-19:50 UTC = 12:00-20:50 CET = 13:00-21:50 CEST
+    # The Python script exits early if outside 13:00-20:00 Paris time.
+    - cron: "*/10 11-19 * * 1-5"
+  workflow_dispatch:   # allows manual trigger from GitHub UI
+
+permissions:
+  contents: write      # needed to commit the updated CSV and HTML back
+
+env:
+  TZ: Europe/Paris     # datetime.now() in Python returns Paris time
+
+jobs:
+  check-traffic:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run traffic monitor
+        env:
+          TOMTOM_API_KEY: ${{ secrets.TOMTOM_API_KEY }}
+        run: python traffic_monitor.py
+
+      - name: Commit updated data
+        run: |
+          git config user.name  "Traffic Monitor Bot"
+          git config user.email "action@github.com"
+          git add traffic_log.csv traffic_dashboard.html
+          git diff --staged --quiet || git commit -m "traffic data $(TZ=Europe/Paris date +'%Y-%m-%d %H:%M')"
+          git push
