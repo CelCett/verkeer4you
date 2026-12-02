@@ -209,4 +209,13 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # Cloud mode: run once and exit (GitHub Actions handles the schedule)
+    now = datetime.now()
+    if now.weekday() >= 5 or not (START_HOUR <= now.hour < STOP_HOUR):
+        print(f"{now.strftime('%H:%M')} -- outside window, skipping.")
+        sys.exit(0)
+    travel, delay, baseline = fetch_route()
+    append_log(travel, delay, baseline)
+    rows = read_log()
+    build_dashboard(rows)
+    print(f"{now.strftime('%H:%M')} | travel={travel} min | delay={delay} min | baseline={baseline} min")
