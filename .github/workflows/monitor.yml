@@ -36,6 +36,6 @@ jobs:
         run: |
           git config user.name  "Traffic Monitor Bot"
           git config user.email "action@github.com"
-          git add --ignore-missing traffic_log.csv traffic_dashboard.html
+          git add .
           git diff --staged --quiet || git commit -m "traffic data $(TZ=Europe/Paris date +'%Y-%m-%d %H:%M')"
           git push
