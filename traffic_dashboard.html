@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="refresh" content="300">
+<title>Traffic Monitor -- Eindhoven to Turnhout</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: #f0f2f5;
+         color: #1a1a1a; padding: 1.5rem; }
+  h1   { font-size: 1.25rem; margin-bottom: .3rem; }
+  .meta { color: #666; font-size: .82rem; margin-bottom: 1.5rem; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+  @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: #fff; border-radius: 10px; padding: 1.25rem;
+           box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .stat { font-size: 2rem; font-weight: 700; color: #1565c0; }
+  .stat.red { color: #c62828; }
+  .stat-label { font-size: .8rem; color: #888; margin-top: .2rem; }
+  canvas { max-height: 260px !important; }
+  table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+  th    { text-align: left; padding: .4rem .6rem; background: #f5f5f5;
+           font-weight: 600; border-bottom: 2px solid #ddd; }
+  td    { padding: .3rem .6rem; border-bottom: 1px solid #eee; }
+  tr:hover td { background: #fafafa; }
+  .alert { color: #c62828; font-weight: 700; }
+</style>
+</head>
+<body>
+<h1>Traffic Monitor -- Eindhoven to Turnhout (A021)</h1>
+<p class="meta">Updated: 2026-12-02 14:56 (CET/CEST) &nbsp;|&nbsp; 1 data points
+&nbsp;|&nbsp; <a href="traffic_log.csv">Download CSV</a>
+&nbsp;|&nbsp; Auto-refreshes every 5 min</p>
+<div class="grid">
+  <div class="card">
+    <div class="stat">2.4 min</div>
+    <div class="stat-label">Latest traffic delay (at 14:56)</div>
+  </div>
+  <div class="card">
+    <div class="stat">8.9 min</div>
+    <div class="stat-label">Latest total travel time (baseline approx 9 min)</div>
+  </div>
+</div>
+<div class="grid">
+  <div class="card"><canvas id="delayChart"></canvas></div>
+  <div class="card"><canvas id="travelChart"></canvas></div>
+</div>
+<div class="card">
+  <table>
+    <thead>
+      <tr><th>Date</th><th>Day</th><th>Time</th>
+          <th>Delay (min)</th><th>Travel (min)</th><th>Baseline (min)</th></tr>
+    </thead>
+    <tbody><tr><td>2026-12-02</td><td>Wed</td><td>14:56</td><td>2.4</td><td>8.9</td><td>8.9</td></tr>
+</tbody>
+  </table>
+</div>
+<script>
+const dataDelays  = [{"x": "2026-12-02T14:56:53", "y": 2.4}];
+const dataTravels = [{"x": "2026-12-02T14:56:53", "y": 8.9}];
+const timeScale = {
+  type: 'time',
+  time: {
+    tooltipFormat: 'dd MMM HH:mm',
+    displayFormats: { hour: 'EEE HH:mm', day: 'dd MMM' }
+  },
+  ticks: { maxTicksLimit: 10, maxRotation: 40, font: { size: 10 } }
+};
+const sharedOpts = {
+  responsive: true, animation: false,
+  plugins: { legend: { display: false } },
+  scales: { x: timeScale, y: { beginAtZero: true, ticks: { font: { size: 10 } } } }
+};
+new Chart(document.getElementById('delayChart'), {
+  type: 'line',
+  data: { datasets: [{ label: 'Delay (min)', data: dataDelays,
+    borderColor: '#c62828', backgroundColor: 'rgba(198,40,40,.12)',
+    fill: true, tension: .35, pointRadius: 2, borderWidth: 1.5 }] },
+  options: { ...sharedOpts, plugins: { ...sharedOpts.plugins,
+    title: { display: true, text: 'Traffic delay (min)', font: { size: 13 } } } }
+});
+new Chart(document.getElementById('travelChart'), {
+  type: 'line',
+  data: { datasets: [{ label: 'Travel (min)', data: dataTravels,
+    borderColor: '#1565c0', backgroundColor: 'rgba(21,101,192,.12)',
+    fill: true, tension: .35, pointRadius: 2, borderWidth: 1.5 }] },
+  options: { ...sharedOpts, plugins: { ...sharedOpts.plugins,
+    title: { display: true, text: 'Total travel time (min)', font: { size: 13 } } } }
+});
+</script>
+</body>
+</html>
