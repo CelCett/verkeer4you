@@ -2,10 +2,10 @@ name: Traffic Monitor
 
 on:
   schedule:
-    # Every 10 min, 11:00-19:50 UTC = 12:00-20:50 CET = 13:00-21:50 CEST
-    # The Python script exits early if outside 13:00-20:00 Paris time.
     - cron: "*/10 11-19 * * 1-5"
-  workflow_dispatch:   # allows manual trigger from GitHub UI
+  workflow_dispatch:
+  push:
+    branches: [main]
 
 permissions:
   contents: write      # needed to commit the updated CSV and HTML back
