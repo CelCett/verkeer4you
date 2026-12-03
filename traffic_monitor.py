@@ -128,14 +128,9 @@ def build_dashboard(rows):
     <div class="{delay_class}">{last_delay} min</div>
     <div class="stat-label">Latest traffic delay (at {last_time})</div>
   </div>
-  <div class="card">
-    <div class="stat">{last_travel} min</div>
-    <div class="stat-label">Latest total travel time (baseline approx {baseline:.0f} min)</div>
-  </div>
 </div>
 <div class="grid">
   <div class="card"><canvas id="delayChart"></canvas></div>
-  <div class="card"><canvas id="travelChart"></canvas></div>
 </div>
 <div class="card">
   <table>
@@ -148,7 +143,6 @@ def build_dashboard(rows):
 </div>
 <script>
 const dataDelays  = {data_delays};
-const dataTravels = {data_travels};
 const timeScale = {{
   type: 'time',
   time: {{
@@ -169,14 +163,6 @@ new Chart(document.getElementById('delayChart'), {{
     fill: true, tension: .35, pointRadius: 2, borderWidth: 1.5 }}] }},
   options: {{ ...sharedOpts, plugins: {{ ...sharedOpts.plugins,
     title: {{ display: true, text: 'Traffic delay (min)', font: {{ size: 13 }} }} }} }}
-}});
-new Chart(document.getElementById('travelChart'), {{
-  type: 'line',
-  data: {{ datasets: [{{ label: 'Travel (min)', data: dataTravels,
-    borderColor: '#1565c0', backgroundColor: 'rgba(21,101,192,.12)',
-    fill: true, tension: .35, pointRadius: 2, borderWidth: 1.5 }}] }},
-  options: {{ ...sharedOpts, plugins: {{ ...sharedOpts.plugins,
-    title: {{ display: true, text: 'Total travel time (min)', font: {{ size: 13 }} }} }} }}
 }});
 </script>
 </body>
