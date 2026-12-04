@@ -19,9 +19,9 @@ from urllib.request import urlopen
 TOMTOM_API_KEY  = os.environ.get("TOMTOM_API_KEY", "")
 ORIGIN          = "51.326002,5.229518"
 DESTINATION     = "51.29767727163615,5.0644942373547845"
-ALERT_DELAY_MIN = 20
-START_HOUR      = 13
-STOP_HOUR       = 20
+ALERT_DELAY_MIN = 10
+START_HOUR      = 06
+STOP_HOUR       = 21
 
 # --- FILE PATHS ---------------------------------------------------------------
 
