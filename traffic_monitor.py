@@ -65,7 +65,7 @@ def append_log(travel, delay, baseline):
 
 
 def build_dashboard(rows):
-    chart_rows = rows[-500:]
+    chart_rows = rows
     baseline = float(rows[0]["baseline_min"]) if rows else 0
 
     data_delays  = json.dumps([{"x": r["timestamp"], "y": float(r["delay_min"])}  for r in chart_rows])
@@ -129,8 +129,8 @@ def build_dashboard(rows):
     <div class="stat-label">Latest traffic delay (at {last_time})</div>
   </div>
 </div>
-<div class="grid">
-  <div class="card"><canvas id="delayChart"></canvas></div>
+<div class="card" style="margin-bottom:1rem">
+  <canvas id="delayChart"></canvas>
 </div>
 <div class="card">
   <table>
