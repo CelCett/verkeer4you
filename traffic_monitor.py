@@ -102,6 +102,11 @@ def build_dashboard(rows):
         })
     data_overlay = json.dumps(overlay_datasets)
 
+    # Dynamic x-axis range for overlay chart (rounded to nearest hour)
+    all_x = [p["x"] for ds in overlay_datasets for p in ds["data"]]
+    x_min = (min(all_x) // 60) * 60 if all_x else 360
+    x_max = ((max(all_x) // 60) + 1) * 60 if all_x else 1260
+
     # Table (last 100 rows, newest first)
     table_rows_html = ""
     for r in reversed(rows[-100:]):
@@ -145,7 +150,6 @@ def build_dashboard(rows):
   .stat.red {{ color: #c62828; }}
   .stat-label {{ font-size: .8rem; color: #888; margin-top: .2rem; }}
   canvas {{ max-height: 260px !important; }}
-  #overlayChart {{ max-height: 320px !important; }}
   table {{ width: 100%; border-collapse: collapse; font-size: .82rem; }}
   th    {{ text-align: left; padding: .4rem .6rem; background: #f5f5f5;
            font-weight: 600; border-bottom: 2px solid #ddd; }}
@@ -169,7 +173,7 @@ def build_dashboard(rows):
 
 <div class="charts-row">
   <div class="card"><canvas id="delayChart"></canvas></div>
-  <div class="card"><canvas id="overlayChart"></canvas></div>
+  <div class="card" style="display:flex;flex-direction:column"><canvas id="overlayChart" style="flex:1;min-height:0"></canvas></div>
 </div>
 
 <div class="card">
@@ -216,7 +220,7 @@ new Chart(document.getElementById('overlayChart'), {{
   type: 'line',
   data: {{ datasets: dataOverlay }},
   options: {{
-    responsive: true, animation: false,
+    responsive: true, maintainAspectRatio: false, animation: false,
     plugins: {{
       legend: {{
         display: true, position: 'bottom',
@@ -227,7 +231,7 @@ new Chart(document.getElementById('overlayChart'), {{
     scales: {{
       x: {{
         type: 'linear',
-        min: 360, max: 1260,
+        min: {x_min}, max: {x_max},
         ticks: {{
           stepSize: 120,
           font: {{ size: 8 }},
