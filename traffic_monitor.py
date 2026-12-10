@@ -14,7 +14,7 @@ from datetime import datetime
 from urllib.error import URLError
 from urllib.request import urlopen
 
-# --- CONFIGURATION ------------------------------------------------------------
+# --- CONFIGURATION ---------------------------------------------------------
 
 TOMTOM_API_KEY  = os.environ.get("TOMTOM_API_KEY", "")
 ORIGIN          = "51.326002,5.229518"
@@ -23,13 +23,20 @@ ALERT_DELAY_MIN = 10
 START_HOUR      = 6
 STOP_HOUR       = 21
 
-# --- FILE PATHS ---------------------------------------------------------------
+# --- FILE PATHS ------------------------------------------------------------
 
-_DIR           = os.path.dirname(os.path.abspath(__file__))
+_DIR          = os.path.dirname(os.path.abspath(__file__))
 LOG_FILE       = os.path.join(_DIR, "traffic_log.csv")
 DASHBOARD_FILE = os.path.join(_DIR, "traffic_dashboard.html")
 
-# ------------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+
+# Colors for overlay chart — cycles automatically for future days
+PALETTE = [
+    "#e6194b","#3cb44b","#4363d8","#f58231","#911eb4",
+    "#42d4f4","#f032e6","#9A6324","#469990","#800000",
+    "#aaffc3","#808000","#ffd8b1","#000075","#a9a9a9",
+]
 
 
 def fetch_route():
@@ -66,11 +73,36 @@ def append_log(travel, delay, baseline):
 
 def build_dashboard(rows):
     chart_rows = rows
-    baseline = float(rows[0]["baseline_min"]) if rows else 0
 
-    data_delays  = json.dumps([{"x": r["timestamp"], "y": float(r["delay_min"])}  for r in chart_rows])
-    data_travels = json.dumps([{"x": r["timestamp"], "y": float(r["travel_min"])} for r in chart_rows])
+    # Main timeline chart data
+    data_delays = json.dumps([
+        {"x": r["timestamp"], "y": float(r["delay_min"])}
+        for r in chart_rows
+    ])
 
+    # Overlay chart: group by date, x = minutes since midnight
+    days_data = {}
+    for r in chart_rows:
+        d = r["date"]
+        h, m = map(int, r["time"].split(":"))
+        days_data.setdefault(d, []).append({"x": h * 60 + m, "y": float(r["delay_min"])})
+
+    overlay_datasets = []
+    for i, date in enumerate(sorted(days_data)):
+        color = PALETTE[i % len(PALETTE)]
+        overlay_datasets.append({
+            "label": date,
+            "data": sorted(days_data[date], key=lambda p: p["x"]),
+            "borderColor": color,
+            "backgroundColor": "transparent",
+            "fill": False,
+            "tension": 0.35,
+            "pointRadius": 1,
+            "borderWidth": 1.5,
+        })
+    data_overlay = json.dumps(overlay_datasets)
+
+    # Table (last 100 rows, newest first)
     table_rows_html = ""
     for r in reversed(rows[-100:]):
         cls = ' class="alert"' if float(r["delay_min"]) >= ALERT_DELAY_MIN else ""
@@ -102,14 +134,18 @@ def build_dashboard(rows):
          color: #1a1a1a; padding: 1.5rem; }}
   h1   {{ font-size: 1.25rem; margin-bottom: .3rem; }}
   .meta {{ color: #666; font-size: .82rem; margin-bottom: 1.5rem; }}
-  .grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }}
-  @media (max-width: 700px) {{ .grid {{ grid-template-columns: 1fr; }} }}
+  .stat-row {{ display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }}
+  .charts-row {{ display: grid; grid-template-columns: 5fr 1fr; gap: 1rem; margin-bottom: 1rem; }}
+  @media (max-width: 700px) {{
+    .stat-row, .charts-row {{ grid-template-columns: 1fr; }}
+  }}
   .card {{ background: #fff; border-radius: 10px; padding: 1.25rem;
            box-shadow: 0 1px 3px rgba(0,0,0,.08); }}
   .stat {{ font-size: 2rem; font-weight: 700; color: #1565c0; }}
   .stat.red {{ color: #c62828; }}
   .stat-label {{ font-size: .8rem; color: #888; margin-top: .2rem; }}
   canvas {{ max-height: 260px !important; }}
+  #overlayChart {{ max-height: 320px !important; }}
   table {{ width: 100%; border-collapse: collapse; font-size: .82rem; }}
   th    {{ text-align: left; padding: .4rem .6rem; background: #f5f5f5;
            font-weight: 600; border-bottom: 2px solid #ddd; }}
@@ -123,15 +159,19 @@ def build_dashboard(rows):
 <p class="meta">Updated: {updated} (CET/CEST) &nbsp;|&nbsp; {len(rows)} data points
 &nbsp;|&nbsp; <a href="traffic_log.csv">Download CSV</a>
 &nbsp;|&nbsp; Auto-refreshes every 5 min</p>
-<div class="grid">
+
+<div class="stat-row">
   <div class="card">
     <div class="{delay_class}">{last_delay} min</div>
     <div class="stat-label">Latest traffic delay (at {last_time})</div>
   </div>
 </div>
-<div class="card" style="margin-bottom:1rem">
-  <canvas id="delayChart"></canvas>
+
+<div class="charts-row">
+  <div class="card"><canvas id="delayChart"></canvas></div>
+  <div class="card"><canvas id="overlayChart"></canvas></div>
 </div>
+
 <div class="card">
   <table>
     <thead>
@@ -141,8 +181,11 @@ def build_dashboard(rows):
     <tbody>{table_rows_html}</tbody>
   </table>
 </div>
+
 <script>
 const dataDelays  = {data_delays};
+const dataOverlay = {data_overlay};
+
 const timeScale = {{
   type: 'time',
   time: {{
@@ -151,18 +194,54 @@ const timeScale = {{
   }},
   ticks: {{ maxTicksLimit: 10, maxRotation: 40, font: {{ size: 10 }} }}
 }};
-const sharedOpts = {{
-  responsive: true, animation: false,
-  plugins: {{ legend: {{ display: false }} }},
-  scales: {{ x: timeScale, y: {{ beginAtZero: true, ticks: {{ font: {{ size: 10 }} }} }} }}
-}};
+
+// Main timeline chart
 new Chart(document.getElementById('delayChart'), {{
   type: 'line',
   data: {{ datasets: [{{ label: 'Delay (min)', data: dataDelays,
     borderColor: '#c62828', backgroundColor: 'rgba(198,40,40,.12)',
     fill: true, tension: .35, pointRadius: 2, borderWidth: 1.5 }}] }},
-  options: {{ ...sharedOpts, plugins: {{ ...sharedOpts.plugins,
-    title: {{ display: true, text: 'Traffic delay (min)', font: {{ size: 13 }} }} }} }}
+  options: {{
+    responsive: true, animation: false,
+    plugins: {{
+      legend: {{ display: false }},
+      title: {{ display: true, text: 'Traffic delay over time (min)', font: {{ size: 13 }} }}
+    }},
+    scales: {{ x: timeScale, y: {{ beginAtZero: true, ticks: {{ font: {{ size: 10 }} }} }} }}
+  }}
+}});
+
+// Overlay chart: all days on the same time-of-day axis
+new Chart(document.getElementById('overlayChart'), {{
+  type: 'line',
+  data: {{ datasets: dataOverlay }},
+  options: {{
+    responsive: true, animation: false,
+    plugins: {{
+      legend: {{
+        display: true, position: 'bottom',
+        labels: {{ font: {{ size: 8 }}, boxWidth: 10, padding: 4 }}
+      }},
+      title: {{ display: true, text: 'By day', font: {{ size: 11 }} }}
+    }},
+    scales: {{
+      x: {{
+        type: 'linear',
+        min: 360, max: 1260,
+        ticks: {{
+          stepSize: 120,
+          font: {{ size: 8 }},
+          maxRotation: 90,
+          callback: function(v) {{
+            const h = Math.floor(v / 60);
+            const m = String(v % 60).padStart(2, '0');
+            return h + ':' + m;
+          }}
+        }}
+      }},
+      y: {{ beginAtZero: true, ticks: {{ font: {{ size: 8 }} }} }}
+    }}
+  }}
 }});
 </script>
 </body>
@@ -182,7 +261,6 @@ def read_log():
 def main():
     now = datetime.now()  # TZ=Europe/Paris set in workflow
 
-    # Exit silently outside monitoring window (cron runs slightly wider than needed)
     if now.weekday() >= 5 or not (START_HOUR <= now.hour < STOP_HOUR):
         print(f"{now.strftime('%H:%M')} -- outside window, skipping.")
         sys.exit(0)
@@ -195,9 +273,8 @@ def main():
 
 
 if __name__ == "__main__":
-    # Cloud mode: run once and exit (GitHub Actions handles the schedule)
     now = datetime.now()
-    if not (START_HOUR <= now.hour < STOP_HOUR):
+    if now.weekday() >= 5 or not (START_HOUR <= now.hour < STOP_HOUR):
         print(f"{now.strftime('%H:%M')} -- outside window, skipping.")
         sys.exit(0)
     travel, delay, baseline = fetch_route()
